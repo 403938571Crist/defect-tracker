@@ -134,16 +134,31 @@ tr:hover td{background:var(--bg2);cursor:pointer}
 .img-preview-item .img-status{position:absolute;bottom:0;left:0;right:0;font-size:9px;color:#fff;background:rgba(0,0,0,.6);padding:1px 2px;text-align:center}
 
 /* Image lightbox */
-.lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:300;align-items:center;justify-content:center;flex-direction:column}
+.lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:300;align-items:center;justify-content:center;flex-direction:column;overflow:hidden}
 .lightbox.on{display:flex}
-.lightbox-img{max-width:90vw;max-height:85vh;object-fit:contain;border-radius:var(--radius)}
-.lightbox-close{position:absolute;top:15px;right:20px;color:#fff;font-size:28px;cursor:pointer;opacity:.8}
-.lightbox-close:hover{opacity:1}
-.lightbox-nav{position:absolute;top:50%;transform:translateY(-50%);color:#fff;font-size:24px;cursor:pointer;opacity:.6;padding:10px;background:rgba(0,0,0,.3);border-radius:var(--radius)}
-.lightbox-nav:hover{opacity:1}
+.lightbox-img{max-width:90vw;max-height:85vh;object-fit:contain;border-radius:var(--radius);cursor:grab;transition:transform .1s;transform-origin:center}
+.lightbox-img:active{cursor:grabbing}
+.lightbox-img.zoomed{cursor:grab}
+/* 明显的关闭按钮 */
+.lightbox-close{position:absolute;top:15px;right:20px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.15);border-radius:50%;color:#fff;font-size:28px;cursor:pointer;transition:all .2s;border:2px solid rgba(255,255,255,.3);z-index:310}
+.lightbox-close:hover{background:rgba(255,255,255,.3);border-color:rgba(255,255,255,.6);transform:scale(1.1)}
+/* 导航按钮 */
+.lightbox-nav{position:absolute;top:50%;transform:translateY(-50%);width:50px;height:50px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px;cursor:pointer;background:rgba(255,255,255,.15);border-radius:50%;transition:all .2s;border:2px solid rgba(255,255,255,.3);z-index:310}
+.lightbox-nav:hover{background:rgba(255,255,255,.3);border-color:rgba(255,255,255,.6)}
 .lightbox-prev{left:15px}
 .lightbox-next{right:15px}
-.lightbox-counter{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;opacity:.8}
+.lightbox-counter{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);color:#fff;font-size:14px;background:rgba(0,0,0,.5);padding:6px 16px;border-radius:99px;z-index:310}
+/* 缩放提示 */
+.lightbox-hint{position:absolute;bottom:55px;left:50%;transform:translateX(-50%);color:#fff;font-size:12px;opacity:.6;background:rgba(0,0,0,.5);padding:4px 12px;border-radius:99px}
+
+/* Status Dropdown Menu */
+.status-dropdown{display:none;position:fixed;background:var(--bg);border:0.5px solid var(--border2);border-radius:var(--radius);box-shadow:0 4px 20px rgba(0,0,0,.15);z-index:400;min-width:180px;padding:4px 0}
+.status-dropdown.on{display:block}
+.status-dropdown-item{display:flex;align-items:center;gap:10px;padding:8px 14px;cursor:pointer;transition:background .15s;font-size:13px}
+.status-dropdown-item:hover{background:var(--bg2)}
+.status-dropdown-item.active{background:var(--blue-bg)}
+.status-dropdown-item .badge{flex-shrink:0}
+.status-dropdown-item .status-desc{font-size:12px;color:var(--text2);flex:1}
 
 /* Modal */
 .modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;align-items:flex-start;justify-content:center;padding-top:50px}
@@ -286,8 +301,8 @@ tr:hover td{background:var(--bg2);cursor:pointer}
 <div class="modal">
   <h2 id="m-h">新建缺陷</h2>
   <div class="field"><label>标题</label><input id="m-title" type="text" placeholder="简要描述问题"/></div>
-  <div class="row2">
-    <div class="field"><label>分类</label>
+  <div class="row2" id="edit-fields-row2">
+    <div class="field" id="field-cat"><label>分类</label>
       <select id="m-cat">
         <option value="sw">MRT-3000</option>
         <option value="hw">硬件设备故障</option>
@@ -295,20 +310,25 @@ tr:hover td{background:var(--bg2);cursor:pointer}
         <option value="web-c">客户平台</option>
       </select>
     </div>
-    <div class="field"><label>严重度</label>
+    <div class="field" id="field-sev"><label>严重度</label>
       <select id="m-sev"><option>严重</option><option>高</option><option selected>中</option><option>低</option></select>
     </div>
-    <div class="field"><label>状态</label>
-      <select id="m-st"><option value="open">待处理</option><option value="prog">处理中</option><option value="rev">待验证</option><option value="done">已关闭</option></select>
+    <div class="field" id="field-st"><label>状态</label>
+      <select id="m-st">
+        <option value="open">待处理</option>
+        <option value="prog">处理中</option>
+        <option value="rev">待验证</option>
+        <option value="done" id="m-st-done">已关闭</option>
+      </select>
     </div>
-    <div class="field"><label>负责人</label><select id="m-own"></select></div>
-    <div class="field"><label>影响版本</label><input id="m-ver" type="text" placeholder="如 v2.3.1 / 固件1.4"/></div>
-    <div class="field"><label>发现环境</label>
+    <div class="field" id="owner-field"><label>负责人</label><select id="m-own"></select></div>
+    <div class="field" id="field-ver"><label>影响版本</label><input id="m-ver" type="text" placeholder="如 v2.3.1 / 固件1.4"/></div>
+    <div class="field" id="field-env"><label>发现环境</label>
       <select id="m-env"><option>生产</option><option>测试</option><option>开发</option></select>
     </div>
   </div>
-  <div class="field"><label>描述 / 重现步骤</label><textarea id="m-desc" placeholder="重现步骤、期望结果、实际结果、错误日志..."></textarea></div>
-  <div class="field">
+  <div class="field" id="field-desc"><label>描述 / 重现步骤</label><textarea id="m-desc" placeholder="重现步骤、期望结果、实际结果、错误日志..."></textarea></div>
+  <div class="field" id="field-media">
     <label>截图 / 照片 <span id="img-count" style="font-size:11px;color:var(--text3)"></span></label>
     <div id="img-zone" ondragover="event.preventDefault()" ondrop="handleImgDrop(event)">
       <input type="file" id="m-img-file" accept="image/*" capture="environment" style="display:none" onchange="handleImgFile(this)" multiple/>
@@ -344,11 +364,32 @@ tr:hover td{background:var(--bg2);cursor:pointer}
 
 <!-- Image Lightbox -->
 <div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
-  <div class="lightbox-close" onclick="closeLightbox()">&times;</div>
-  <div class="lightbox-nav lightbox-prev" onclick="changeImage(-1);event.stopPropagation()">&#10094;</div>
-  <img class="lightbox-img" id="lightbox-img" src="" onclick="event.stopPropagation()"/>
-  <div class="lightbox-nav lightbox-next" onclick="changeImage(1);event.stopPropagation()">&#10095;</div>
+  <div class="lightbox-close" onclick="closeLightbox()" title="关闭">&times;</div>
+  <div class="lightbox-nav lightbox-prev" onclick="changeImage(-1);event.stopPropagation()" title="上一张">&#10094;</div>
+  <img class="lightbox-img" id="lightbox-img" src="" onclick="event.stopPropagation()" ondblclick="resetZoom()"/>
+  <div class="lightbox-nav lightbox-next" onclick="changeImage(1);event.stopPropagation()" title="下一张">&#10095;</div>
   <div class="lightbox-counter" id="lightbox-counter"></div>
+  <div class="lightbox-hint">滚轮缩放 | 双击重置 | 拖拽移动</div>
+</div>
+
+<!-- Status Dropdown Menu -->
+<div class="status-dropdown" id="status-dropdown" onclick="event.stopPropagation()">
+  <div class="status-dropdown-item" data-status="open" onclick="selectStatus('open')">
+    <span class="badge b-open">待处理</span>
+    <span class="status-desc">等待分配</span>
+  </div>
+  <div class="status-dropdown-item" data-status="prog" onclick="selectStatus('prog')">
+    <span class="badge b-prog">处理中</span>
+    <span class="status-desc">修复中</span>
+  </div>
+  <div class="status-dropdown-item" data-status="rev" onclick="selectStatus('rev')">
+    <span class="badge b-rev">待验证</span>
+    <span class="status-desc">待验证</span>
+  </div>
+  <div class="status-dropdown-item" data-status="done" onclick="selectStatus('done')" id="status-option-done">
+    <span class="badge b-done">已关闭</span>
+    <span class="status-desc">已关闭</span>
+  </div>
 </div>
 
 <!-- User Modal -->
@@ -494,7 +535,7 @@ function renderDefects(rows) {
       ${catCell}
       <td class="td-title" title="${x.title}">${x.title}</td>
       <td><span class="badge ${SEV_CLS[x.severity]||''}">${x.severity}</span></td>
-      <td><span class="badge ${ST_CLS[x.status]||''}">${ST_LBL[x.status]||x.status}</span></td>
+      <td onclick="event.stopPropagation();openStatusSheet(${x.id}, '${x.status}', event)"><span class="badge ${ST_CLS[x.status]||''}" style="cursor:pointer">${ST_LBL[x.status]||x.status}</span></td>
       <td><div style="display:flex;align-items:center;gap:5px"><span class="av">${(x.owner||'?')[0]}</span>${x.owner||'未分配'}</div></td>
       ${verCell}
       <td style="color:var(--text2);font-size:11px">${date}</td>
@@ -562,8 +603,17 @@ function openPanelLightbox(defectId, imgIdx) {
   if (images.length === 0) return;
   lightboxImages = images;
   lightboxIndex = Math.min(imgIdx, images.length - 1);
+  resetZoom();
   updateLightbox();
   document.getElementById('lightbox').classList.add('on');
+  // 绑定事件
+  setTimeout(() => {
+    const img = document.getElementById('lightbox-img');
+    img.addEventListener('wheel', handleZoomWheel, { passive: false });
+    img.addEventListener('mousedown', startDrag);
+    document.addEventListener('mousemove', doDrag);
+    document.addEventListener('mouseup', endDrag);
+  }, 0);
 }
 
 function closePanel() { document.getElementById('panel').classList.remove('on'); panelId=null; }
@@ -578,12 +628,21 @@ async function deleteCurrent() {
 
 function openNew() {
   editingId = null;
+  const isDeveloper = currentUser && currentUser.role === 'developer';
+  
   document.getElementById('m-h').textContent = '新建缺陷';
   document.getElementById('m-title').value = '';
   document.getElementById('m-cat').value = currentCat==='all'?'sw':currentCat;
   document.getElementById('m-sev').value = '中';
   document.getElementById('m-st').value = 'open';
-  document.getElementById('m-own').value = allUsers[0]?.display_name || '';
+  
+  // 开发人员不能选择"已关闭"
+  const doneOption = document.getElementById('m-st-done');
+  if (doneOption) doneOption.style.display = isDeveloper ? 'none' : '';
+  
+  // 开发人员：负责人默认为自己
+  document.getElementById('m-own').value = isDeveloper ? currentUser.display_name : (allUsers[0]?.display_name || '');
+  
   document.getElementById('m-ver').value = '';
   document.getElementById('m-env').value = '生产';
   document.getElementById('m-desc').value = '';
@@ -596,27 +655,54 @@ function openEdit(id) {
   editingId = id;
   const x = allDefects.find(d=>d.id===id);
   if (!x) return;
-  document.getElementById('m-h').textContent = '编辑缺陷';
+  const isDeveloper = currentUser && currentUser.role === 'developer';
+  const isSupport = currentUser && currentUser.role === 'support';
+  
+  // 开发人员只能改状态和负责人，隐藏其他字段
+  const developerEditableFields = ['field-st', 'owner-field'];
+  const allFields = ['field-cat', 'field-sev', 'field-st', 'owner-field', 'field-ver', 'field-env', 'field-desc', 'field-media'];
+  
+  allFields.forEach(fieldId => {
+    const el = document.getElementById(fieldId);
+    if (el) {
+      if (isDeveloper) {
+        // 开发人员只显示状态和负责人
+        el.style.display = developerEditableFields.includes(fieldId) ? '' : 'none';
+      } else {
+        // 管理员和技术支持显示所有字段
+        el.style.display = '';
+      }
+    }
+  });
+  
+  document.getElementById('m-h').textContent = isDeveloper ? '更改状态和负责人' : '编辑缺陷';
   document.getElementById('m-title').value = x.title;
   document.getElementById('m-cat').value = x.category;
   document.getElementById('m-sev').value = x.severity;
+  
+  // 开发人员不能选择"已关闭"
+  const doneOption = document.getElementById('m-st-done');
+  if (doneOption) doneOption.style.display = isDeveloper ? 'none' : '';
   document.getElementById('m-st').value = x.status;
   document.getElementById('m-own').value = x.owner;
+  
   document.getElementById('m-ver').value = x.version||'';
   document.getElementById('m-env').value = x.env||'生产';
   document.getElementById('m-desc').value = x.description||'';
   
-  // 加载图片（支持多张）
-  clearAllImages();
-  let images = [];
-  if (x.images) {
-    try { images = JSON.parse(x.images); } catch(e) {}
-  } else if (x.image) {
-    images = [x.image];
-  }
-  if (images.length > 0) {
-    currentImages = images.map(url => ({ url, status: 'done' }));
-    updateImgZone();
+  // 加载图片（支持多张）- 仅非开发人员
+  if (!isDeveloper) {
+    clearAllImages();
+    let images = [];
+    if (x.images) {
+      try { images = JSON.parse(x.images); } catch(e) {}
+    } else if (x.image) {
+      images = [x.image];
+    }
+    if (images.length > 0) {
+      currentImages = images.map(url => ({ url, status: 'done' }));
+      updateImgZone();
+    }
   }
   
   if (x.video_url) {
@@ -721,18 +807,36 @@ async function handleImgDrop(e) {
   await handleImgFile(document.getElementById('m-img-file'));
 }
 
-// --- Lightbox ---
+// --- Lightbox with Zoom & Pan ---
+let lightboxScale = 1;
+let lightboxTranslateX = 0;
+let lightboxTranslateY = 0;
+let isDragging = false;
+let dragStartX = 0;
+let dragStartY = 0;
+
 function openLightbox(idx) {
   lightboxImages = currentImages.filter(i => i.status === 'done').map(i => i.url);
   if (lightboxImages.length === 0) return;
   lightboxIndex = Math.min(idx, lightboxImages.length - 1);
+  resetZoom();
   updateLightbox();
   document.getElementById('lightbox').classList.add('on');
+  // 绑定滚轮事件
+  setTimeout(() => {
+    const img = document.getElementById('lightbox-img');
+    img.addEventListener('wheel', handleZoomWheel, { passive: false });
+    img.addEventListener('mousedown', startDrag);
+    document.addEventListener('mousemove', doDrag);
+    document.addEventListener('mouseup', endDrag);
+  }, 0);
 }
 
 function updateLightbox() {
-  document.getElementById('lightbox-img').src = lightboxImages[lightboxIndex];
+  const img = document.getElementById('lightbox-img');
+  img.src = lightboxImages[lightboxIndex];
   document.getElementById('lightbox-counter').textContent = `${lightboxIndex + 1} / ${lightboxImages.length}`;
+  resetZoom();
 }
 
 function changeImage(dir) {
@@ -743,8 +847,59 @@ function changeImage(dir) {
 }
 
 function closeLightbox(e) {
-  if (e && e.target !== e.currentTarget) return;
+  if (e && e.target !== e.currentTarget && !e.target.classList.contains('lightbox-close')) return;
   document.getElementById('lightbox').classList.remove('on');
+  // 解绑事件
+  const img = document.getElementById('lightbox-img');
+  img.removeEventListener('wheel', handleZoomWheel);
+  img.removeEventListener('mousedown', startDrag);
+  document.removeEventListener('mousemove', doDrag);
+  document.removeEventListener('mouseup', endDrag);
+}
+
+// 缩放功能
+function handleZoomWheel(e) {
+  e.preventDefault();
+  const delta = e.deltaY > 0 ? -0.1 : 0.1;
+  lightboxScale = Math.max(0.5, Math.min(5, lightboxScale + delta));
+  applyTransform();
+}
+
+function resetZoom() {
+  lightboxScale = 1;
+  lightboxTranslateX = 0;
+  lightboxTranslateY = 0;
+  applyTransform();
+}
+
+function applyTransform() {
+  const img = document.getElementById('lightbox-img');
+  img.style.transform = `translate(${lightboxTranslateX}px, ${lightboxTranslateY}px) scale(${lightboxScale})`;
+  if (lightboxScale > 1) {
+    img.classList.add('zoomed');
+  } else {
+    img.classList.remove('zoomed');
+  }
+}
+
+// 拖拽功能
+function startDrag(e) {
+  if (lightboxScale <= 1) return;
+  isDragging = true;
+  dragStartX = e.clientX - lightboxTranslateX;
+  dragStartY = e.clientY - lightboxTranslateY;
+  e.preventDefault();
+}
+
+function doDrag(e) {
+  if (!isDragging) return;
+  lightboxTranslateX = e.clientX - dragStartX;
+  lightboxTranslateY = e.clientY - dragStartY;
+  applyTransform();
+}
+
+function endDrag() {
+  isDragging = false;
 }
 
 // 键盘导航
@@ -754,6 +909,105 @@ document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft') changeImage(-1);
   if (e.key === 'ArrowRight') changeImage(1);
 });
+
+// --- Status Dropdown Menu ---
+let statusDropdownDefectId = null;
+
+function openStatusSheet(defectId, currentStatus, event) {
+  statusDropdownDefectId = defectId;
+  
+  // 根据角色显示/隐藏选项
+  const isDeveloper = currentUser && currentUser.role === 'developer';
+  const doneOption = document.getElementById('status-option-done');
+  if (doneOption) {
+    doneOption.style.display = isDeveloper ? 'none' : '';
+  }
+  
+  // 高亮当前状态
+  document.querySelectorAll('.status-dropdown-item').forEach(el => {
+    el.classList.remove('active');
+    if (el.dataset.status === currentStatus) {
+      el.classList.add('active');
+    }
+  });
+  
+  // 定位到点击位置下方
+  const dropdown = document.getElementById('status-dropdown');
+  const rect = event.target.getBoundingClientRect();
+  dropdown.style.left = rect.left + 'px';
+  dropdown.style.top = (rect.bottom + 4) + 'px';
+  dropdown.classList.add('on');
+}
+
+function closeStatusSheet() {
+  document.getElementById('status-dropdown').classList.remove('on');
+  statusDropdownDefectId = null;
+}
+
+// 点击其他地方关闭下拉菜单
+document.addEventListener('click', (e) => {
+  const dropdown = document.getElementById('status-dropdown');
+  if (dropdown && dropdown.classList.contains('on') && !e.target.closest('.status-dropdown')) {
+    closeStatusSheet();
+  }
+});
+
+async function selectStatus(newStatus) {
+  if (!statusDropdownDefectId) return;
+  
+  // 找到当前缺陷数据
+  const defect = allDefects.find(d => d.id === statusDropdownDefectId);
+  if (!defect) {
+    closeStatusSheet();
+    return;
+  }
+  
+  // 如果状态没变，直接关闭
+  if (defect.status === newStatus) {
+    closeStatusSheet();
+    return;
+  }
+  
+  // 发送更新请求
+  try {
+    const res = await fetch('/api/defects/' + statusDropdownDefectId, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: defect.title,
+        category: defect.category,
+        severity: defect.severity,
+        status: newStatus,
+        owner: defect.owner,
+        version: defect.version,
+        env: defect.env,
+        description: defect.description,
+        images: defect.images ? JSON.parse(defect.images) : null,
+        image: defect.image,
+        video_url: defect.video_url
+      })
+    });
+    
+    if (res.ok) {
+      // 更新本地数据
+      defect.status = newStatus;
+      // 刷新列表
+      renderDefects(allDefects);
+      // 如果详情面板打开，也刷新
+      if (panelId === statusDropdownDefectId) {
+        openPanel(statusDropdownDefectId);
+      }
+    } else {
+      alert('状态更新失败');
+    }
+  } catch (err) {
+    console.error('更新状态失败:', err);
+    alert('网络错误');
+  }
+  
+  closeStatusSheet();
+}
+
 // --- Video upload ---
 let currentVideoUrl = null;
 function handleVidFile(input) {
@@ -826,28 +1080,55 @@ document.addEventListener('paste', async e => {
 });
 
 async function saveDefect() {
-  // 检查是否有正在上传的图片
-  const uploadingCount = currentImages.filter(i => i.status === 'uploading').length;
-  if (uploadingCount > 0) {
-    return alert(`还有 ${uploadingCount} 张图片正在上传，请稍后再保存`);
+  const isDeveloper = currentUser && currentUser.role === 'developer';
+  
+  // 检查是否有正在上传的图片（仅非开发人员）
+  if (!isDeveloper) {
+    const uploadingCount = currentImages.filter(i => i.status === 'uploading').length;
+    if (uploadingCount > 0) {
+      return alert(`还有 ${uploadingCount} 张图片正在上传，请稍后再保存`);
+    }
   }
   
   const doneImages = currentImages.filter(i => i.status === 'done').map(i => i.url);
   
-  const body = {
-    title: document.getElementById('m-title').value.trim(),
-    category: document.getElementById('m-cat').value,
-    severity: document.getElementById('m-sev').value,
-    status: document.getElementById('m-st').value,
-    owner: document.getElementById('m-own').value,
-    version: document.getElementById('m-ver').value,
-    env: document.getElementById('m-env').value,
-    description: document.getElementById('m-desc').value,
-    images: doneImages.length > 0 ? doneImages : null,
-    image: doneImages.length > 0 ? doneImages[0] : null, // 兼容旧字段
-    video_url: currentVideoUrl || null,
-  };
-  if (!body.title) return alert('标题不能为空');
+  let body;
+  
+  if (isDeveloper && editingId) {
+    // 开发人员编辑：只提交状态和负责人
+    const x = allDefects.find(d=>d.id===editingId);
+    body = {
+      title: x.title,
+      category: x.category,
+      severity: x.severity,
+      status: document.getElementById('m-st').value,
+      owner: document.getElementById('m-own').value,
+      version: x.version,
+      env: x.env,
+      description: x.description,
+      images: x.images ? JSON.parse(x.images) : null,
+      image: x.image,
+      video_url: x.video_url,
+    };
+  } else {
+    // 新建或管理员/技术支持编辑：提交所有字段
+    body = {
+      title: document.getElementById('m-title').value.trim(),
+      category: document.getElementById('m-cat').value,
+      severity: document.getElementById('m-sev').value,
+      status: document.getElementById('m-st').value,
+      owner: document.getElementById('m-own').value,
+      version: document.getElementById('m-ver').value,
+      env: document.getElementById('m-env').value,
+      description: document.getElementById('m-desc').value,
+      images: doneImages.length > 0 ? doneImages : null,
+      image: doneImages.length > 0 ? doneImages[0] : null,
+      video_url: currentVideoUrl || null,
+    };
+  }
+  
+  if (!isDeveloper && !body.title) return alert('标题不能为空');
+  
   const url = editingId ? '/api/defects/'+editingId : '/api/defects';
   const method = editingId ? 'PUT' : 'POST';
   const res = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });

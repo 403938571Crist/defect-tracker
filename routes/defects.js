@@ -46,15 +46,52 @@ router.post('/', requireLogin, (req, res) => {
 // 更新缺陷
 router.put('/:id', requireLogin, (req, res) => {
   const { title, category, severity, status, owner, version, env, description, image, images, video_url } = req.body;
+  const user = req.session.user;
+  
+  // 获取原缺陷信息
+  const existing = db.prepare('SELECT * FROM defects WHERE id=?').get(req.params.id);
+  if (!existing) return res.status(404).json({ error: '缺陷不存在' });
+  
+  // 开发人员权限限制：只能改负责人和状态（不能改为已关闭）
+  let finalTitle = title;
+  let finalCategory = category;
+  let finalSeverity = severity;
+  let finalStatus = status;
+  let finalOwner = owner;
+  let finalVersion = version;
+  let finalEnv = env;
+  let finalDescription = description;
+  let finalImage = image;
+  let finalImages = images;
+  let finalVideoUrl = video_url;
+  
+  if (user.role === 'developer') {
+    // 开发人员不能改为已关闭
+    if (status === 'done') {
+      return res.status(403).json({ error: '开发人员无法关闭缺陷，请联系管理员或技术支持' });
+    }
+    // 开发人员只能改 owner 和 status，其他字段保持原值
+    finalTitle = existing.title;
+    finalCategory = existing.category;
+    finalSeverity = existing.severity;
+    finalVersion = existing.version;
+    finalEnv = existing.env;
+    finalDescription = existing.description;
+    finalImage = existing.image;
+    finalImages = existing.images;
+    finalVideoUrl = existing.video_url;
+  }
+  
   // 兼容单张图片和多张图片
   let imagesJson = null;
-  if (images && Array.isArray(images) && images.length > 0) {
-    imagesJson = JSON.stringify(images);
-  } else if (image) {
-    imagesJson = JSON.stringify([image]);
+  if (finalImages && Array.isArray(finalImages) && finalImages.length > 0) {
+    imagesJson = JSON.stringify(finalImages);
+  } else if (finalImage) {
+    imagesJson = JSON.stringify([finalImage]);
   }
+  
   db.prepare(`UPDATE defects SET title=?,category=?,severity=?,status=?,owner=?,version=?,env=?,description=?,image=?,images=?,video_url=?,updated_at=datetime('now','localtime') WHERE id=?`)
-    .run(title, category, severity, status, owner, version, env, description, image||null, imagesJson, video_url||null, req.params.id);
+    .run(finalTitle, finalCategory, finalSeverity, finalStatus, finalOwner, finalVersion, finalEnv, finalDescription, finalImage||null, imagesJson, finalVideoUrl||null, req.params.id);
   res.json({ ok: true });
 });
 
