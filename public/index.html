@@ -199,6 +199,10 @@ tr:hover td{background:var(--bg2);cursor:pointer}
     <p>数据恢复 · 技术支持内网工具</p>
     <div class="field"><label>用户名</label><input id="l-user" type="text" placeholder="username" autocomplete="username"/></div>
     <div class="field"><label>密码</label><input id="l-pass" type="password" placeholder="password" autocomplete="current-password"/></div>
+    <div style="display:flex;align-items:center;gap:6px;margin:12px 0">
+      <input type="checkbox" id="l-remember" style="width:16px;height:16px;cursor:pointer"/>
+      <label for="l-remember" style="font-size:12px;color:var(--text2);cursor:pointer">记住登录状态（7天）</label>
+    </div>
     <div class="err" id="l-err"></div>
     <button class="btn btn-p" style="width:100%;margin-top:8px;padding:9px" onclick="doLogin()">登录</button>
   </div>
@@ -428,13 +432,26 @@ let currentCat = 'sw', searchQ = '', editingId = null, panelId = null, currentUs
 let allDefects = [], allUsers = [];
 
 // --- Auth ---
+const REMEMBER_KEY = 'defect_tracker_auth';
+
 async function doLogin() {
   const u = document.getElementById('l-user').value.trim();
   const p = document.getElementById('l-pass').value;
+  const remember = document.getElementById('l-remember').checked;
   const res = await fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username:u,password:p}) });
   const data = await res.json();
   if (!res.ok) { document.getElementById('l-err').textContent = data.error; return; }
   currentUser = data.user;
+  
+  // 如果勾选了记住登录，保存凭据到 localStorage
+  if (remember) {
+    localStorage.setItem(REMEMBER_KEY, JSON.stringify({
+      username: u,
+      password: p,
+      timestamp: Date.now()
+    }));
+  }
+  
   initApp();
 }
 document.getElementById('l-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
@@ -442,12 +459,58 @@ document.getElementById('l-user').addEventListener('keydown', e => { if(e.key===
 
 async function doLogout() {
   await fetch('/api/auth/logout', { method:'POST' });
+  // 清除记住的登录状态
+  localStorage.removeItem(REMEMBER_KEY);
   location.reload();
 }
 
 async function checkSession() {
   const res = await fetch('/api/auth/me');
-  if (res.ok) { currentUser = await res.json(); initApp(); }
+  if (res.ok) { 
+    currentUser = await res.json(); 
+    initApp(); 
+  } else {
+    // 检查是否有保存的登录凭据
+    tryAutoLogin();
+  }
+}
+
+async function tryAutoLogin() {
+  try {
+    const saved = localStorage.getItem(REMEMBER_KEY);
+    if (!saved) return;
+    
+    const auth = JSON.parse(saved);
+    // 检查是否过期（7天）
+    const expireTime = 7 * 24 * 60 * 60 * 1000;
+    if (Date.now() - auth.timestamp > expireTime) {
+      localStorage.removeItem(REMEMBER_KEY);
+      return;
+    }
+    
+    // 自动填充并尝试登录
+    document.getElementById('l-user').value = auth.username;
+    document.getElementById('l-pass').value = auth.password;
+    document.getElementById('l-remember').checked = true;
+    
+    const res = await fetch('/api/auth/login', { 
+      method:'POST', 
+      headers:{'Content-Type':'application/json'}, 
+      body:JSON.stringify({username:auth.username,password:auth.password}) 
+    });
+    
+    if (res.ok) {
+      const data = await res.json();
+      currentUser = data.user;
+      initApp();
+    } else {
+      // 登录失败，清除保存的凭据
+      localStorage.removeItem(REMEMBER_KEY);
+    }
+  } catch (e) {
+    console.error('自动登录失败:', e);
+    localStorage.removeItem(REMEMBER_KEY);
+  }
 }
 
 function initApp() {
