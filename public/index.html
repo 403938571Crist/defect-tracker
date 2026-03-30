@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MrtLab 缺陷管理系统</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fff;--bg2:#f7f7f5;--bg3:#f0efea;
+  --text:#1a1a18;--text2:#6b6a65;--text3:#9b9a94;
+  --border:rgba(0,0,0,0.1);--border2:rgba(0,0,0,0.18);
+  --radius:8px;--radius-lg:12px;
+  --blue:#185FA5;--blue-bg:#E6F1FB;
+  --red:#A32D2D;--red-bg:#FCEBEB;
+  --amber:#854F0B;--amber-bg:#FAEEDA;
+  --green:#3B6D11;--green-bg:#EAF3DE;
+  --purple:#534AB7;--purple-bg:#EEEDFE;
+  --pink:#993556;--pink-bg:#FBEAF0;
+}
+@media(prefers-color-scheme:dark){:root{
+  --bg:#1c1c1a;--bg2:#242422;--bg3:#2c2c2a;
+  --text:#e8e6de;--text2:#9b9a94;--text3:#6b6a65;
+  --border:rgba(255,255,255,0.1);--border2:rgba(255,255,255,0.18);
+  --blue:#85B7EB;--blue-bg:#0C447C;
+  --red:#F09595;--red-bg:#501313;
+  --amber:#EF9F27;--amber-bg:#412402;
+  --green:#97C459;--green-bg:#173404;
+  --purple:#AFA9EC;--purple-bg:#26215C;
+  --pink:#ED93B1;--pink-bg:#4B1528;
+}}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:13px;color:var(--text);background:var(--bg);height:100vh;overflow:hidden}
+
+/* Login */
+#login-screen{display:flex;align-items:center;justify-content:center;height:100vh;background:var(--bg2)}
+.login-box{background:var(--bg);border:0.5px solid var(--border2);border-radius:var(--radius-lg);padding:32px;width:320px}
+.login-box h1{font-size:18px;font-weight:500;margin-bottom:6px}
+.login-box p{font-size:12px;color:var(--text2);margin-bottom:24px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;color:var(--text2);margin-bottom:5px}
+.field input{width:100%;padding:8px 10px;border-radius:var(--radius);border:0.5px solid var(--border2);background:var(--bg);color:var(--text);font-size:13px}
+.field input:focus{outline:none;border-color:var(--blue)}
+.err{font-size:12px;color:var(--red);margin-top:8px;min-height:18px}
+
+/* App layout */
+#app{display:none;height:100vh;flex-direction:column}
+.topnav{height:44px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;padding:0 16px;gap:12px;background:var(--bg);flex-shrink:0}
+.topnav-brand{font-size:14px;font-weight:500;margin-right:8px}
+.topnav-tabs{display:flex;gap:2px;flex:1}
+.tab{padding:5px 12px;border-radius:var(--radius);font-size:12px;cursor:pointer;color:var(--text2);border:none;background:none}
+.tab:hover{background:var(--bg2);color:var(--text)}
+.tab.on{background:var(--bg3);color:var(--text);font-weight:500}
+.topnav-right{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)}
+
+/* Main content */
+#main{flex:1;display:flex;overflow:hidden}
+#sidebar{width:180px;flex-shrink:0;border-right:0.5px solid var(--border);background:var(--bg2);padding:10px 8px;overflow-y:auto}
+.nav-section{font-size:10px;font-weight:500;color:var(--text3);letter-spacing:.06em;text-transform:uppercase;padding:8px 8px 3px;margin-top:4px}
+.nav-item{padding:6px 10px;border-radius:var(--radius);cursor:pointer;color:var(--text2);display:flex;align-items:center;gap:7px;font-size:12px;margin:1px 0}
+.nav-item:hover{background:var(--bg);color:var(--text)}
+.nav-item.on{background:var(--bg);color:var(--text);font-weight:500}
+.nav-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.nav-count{margin-left:auto;font-size:10px;background:var(--bg3);color:var(--text3);padding:1px 6px;border-radius:99px}
+
+/* Content area */
+#content{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.content-head{padding:10px 16px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0}
+.content-title{font-size:14px;font-weight:500;flex:1}
+.search{padding:5px 10px;border-radius:var(--radius);border:0.5px solid var(--border2);background:var(--bg);color:var(--text);font-size:12px;width:160px}
+.search:focus{outline:none;border-color:var(--blue)}
+.fsel{padding:4px 8px;border-radius:var(--radius);border:0.5px solid var(--border2);background:var(--bg);color:var(--text);font-size:12px;cursor:pointer}
+.content-body{flex:1;overflow-y:auto;padding:14px 16px}
+
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.stat{background:var(--bg2);border-radius:var(--radius);padding:10px 12px}
+.stat-label{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.stat-num{font-size:20px;font-weight:500}
+
+/* Table */
+.table-wrap{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{padding:8px 12px;text-align:left;font-weight:500;font-size:10px;color:var(--text2);border-bottom:0.5px solid var(--border);background:var(--bg2);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+td{padding:9px 12px;border-bottom:0.5px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg2);cursor:pointer}
+.td-id{font-family:monospace;font-size:11px;color:var(--text2);white-space:nowrap}
+.td-title{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:500;white-space:nowrap}
+.b-crit{background:var(--red-bg);color:var(--red)}
+.b-high{background:var(--amber-bg);color:var(--amber)}
+.b-med{background:var(--blue-bg);color:var(--blue)}
+.b-low{background:var(--green-bg);color:var(--green)}
+.b-open{background:var(--red-bg);color:var(--red)}
+.b-prog{background:var(--amber-bg);color:var(--amber)}
+.b-rev{background:var(--blue-bg);color:var(--blue)}
+.b-done{background:var(--green-bg);color:var(--green)}
+.b-sw{background:var(--green-bg);color:var(--green)}
+.b-hw{background:var(--purple-bg);color:var(--purple)}
+.b-web-i{background:var(--pink-bg);color:var(--pink)}
+.b-web-c{background:var(--amber-bg);color:var(--amber)}
+.b-admin{background:var(--red-bg);color:var(--red)}
+.b-developer{background:#e8f4fd;color:#1565c0}
+.b-support{background:var(--bg3);color:var(--text2)}
+.b-member{background:var(--bg3);color:var(--text2)}
+
+/* Avatar */
+.av{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;background:var(--blue-bg);color:var(--blue);flex-shrink:0}
+
+/* Detail panel */
+#panel{display:none;width:340px;flex-shrink:0;border-left:0.5px solid var(--border);background:var(--bg);overflow-y:auto;padding:18px}
+#panel.on{display:block}
+.panel-head{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.panel-id{font-family:monospace;font-size:12px;color:var(--text2);flex:1}
+.dp-label{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 3px}
+.dp-desc{font-size:12px;color:var(--text2);line-height:1.65;background:var(--bg2);border-radius:var(--radius);padding:10px;margin-top:4px;white-space:pre-wrap;word-break:break-all}
+#img-zone{border:1.5px dashed var(--border2);border-radius:var(--radius);padding:16px;text-align:center;cursor:pointer;min-height:70px;display:flex;align-items:center;justify-content:center;transition:border-color .2s}
+#img-zone:hover{border-color:var(--blue)}
+#img-placeholder{font-size:12px;color:var(--text2);line-height:1.8}
+#vid-zone{border:1.5px dashed var(--border2);border-radius:var(--radius);padding:16px;text-align:center;min-height:70px;transition:border-color .2s}
+#vid-zone:hover{border-color:var(--blue)}
+#vid-placeholder{font-size:12px;color:var(--text2);line-height:1.8;cursor:pointer}
+.vid-progress{width:100%;height:6px;background:var(--border);border-radius:3px;margin-top:8px;overflow:hidden;display:none}
+.vid-progress-bar{height:100%;background:var(--blue);width:0%;transition:width .2s}
+
+/* Image preview list */
+.img-preview-item{position:relative;width:80px;height:80px;border-radius:var(--radius);overflow:hidden;border:0.5px solid var(--border);background:var(--bg2)}
+.img-preview-item img{width:100%;height:100%;object-fit:cover;cursor:pointer;transition:opacity .2s}
+.img-preview-item img:hover{opacity:.85}
+.img-preview-item .img-remove{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:var(--red);color:#fff;border:none;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1}
+.img-preview-item .img-remove:hover{background:#c62828}
+.img-preview-item .img-status{position:absolute;bottom:0;left:0;right:0;font-size:9px;color:#fff;background:rgba(0,0,0,.6);padding:1px 2px;text-align:center}
+
+/* Image lightbox */
+.lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:300;align-items:center;justify-content:center;flex-direction:column}
+.lightbox.on{display:flex}
+.lightbox-img{max-width:90vw;max-height:85vh;object-fit:contain;border-radius:var(--radius)}
+.lightbox-close{position:absolute;top:15px;right:20px;color:#fff;font-size:28px;cursor:pointer;opacity:.8}
+.lightbox-close:hover{opacity:1}
+.lightbox-nav{position:absolute;top:50%;transform:translateY(-50%);color:#fff;font-size:24px;cursor:pointer;opacity:.6;padding:10px;background:rgba(0,0,0,.3);border-radius:var(--radius)}
+.lightbox-nav:hover{opacity:1}
+.lightbox-prev{left:15px}
+.lightbox-next{right:15px}
+.lightbox-counter{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);color:#fff;font-size:13px;opacity:.8}
+
+/* Modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;align-items:flex-start;justify-content:center;padding-top:50px}
+.modal-bg.on{display:flex}
+.modal{background:var(--bg);border-radius:var(--radius-lg);border:0.5px solid var(--border2);padding:24px;width:500px;max-width:95vw;max-height:85vh;overflow-y:auto}
+.modal h2{font-size:15px;font-weight:500;margin-bottom:18px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.modal .field input,.modal .field select,.modal .field textarea{width:100%;padding:7px 10px;border-radius:var(--radius);border:0.5px solid var(--border2);background:var(--bg);color:var(--text);font-size:13px;font-family:inherit}
+.modal .field input:focus,.modal .field select:focus,.modal .field textarea:focus{outline:none;border-color:var(--blue)}
+.modal .field textarea{resize:vertical;min-height:80px}
+.mf{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+
+/* Buttons */
+.btn{padding:6px 14px;border-radius:var(--radius);font-size:12px;cursor:pointer;border:0.5px solid var(--border2);background:var(--bg);color:var(--text)}
+.btn:hover{background:var(--bg2)}
+.btn-p{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn-p:hover{opacity:.85}
+.btn-danger{border-color:var(--red);color:var(--red)}
+.btn-danger:hover{background:var(--red-bg)}
+.btn-sm{padding:4px 10px;font-size:11px}
+
+/* Users page */
+#users-page{display:none;padding:20px;overflow-y:auto;flex:1}
+#users-page h2{font-size:15px;font-weight:500;margin-bottom:16px}
+.user-table-wrap{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+
+/* Empty state */
+.empty{text-align:center;padding:48px 0;color:var(--text3)}
+.empty p{margin-top:8px;font-size:12px}
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>MrtLab 缺陷管理系统</h1>
+    <p>数据恢复 · 技术支持内网工具</p>
+    <div class="field"><label>用户名</label><input id="l-user" type="text" placeholder="username" autocomplete="username"/></div>
+    <div class="field"><label>密码</label><input id="l-pass" type="password" placeholder="password" autocomplete="current-password"/></div>
+    <div class="err" id="l-err"></div>
+    <button class="btn btn-p" style="width:100%;margin-top:8px;padding:9px" onclick="doLogin()">登录</button>
+  </div>
+</div>
+
+<!-- App -->
+<div id="app">
+  <div class="topnav">
+    <span class="topnav-brand">缺陷追踪</span>
+    <div class="topnav-tabs">
+      <button class="tab on" onclick="showTab('defects',this)">缺陷列表</button>
+      <button class="tab" id="tab-users" onclick="showTab('users',this)" style="display:none">成员管理</button>
+    </div>
+    <div class="topnav-right">
+      <span id="nav-user"></span>
+      <button class="btn btn-sm" onclick="doLogout()">退出</button>
+    </div>
+  </div>
+
+  <div id="main">
+    <!-- Sidebar -->
+    <div id="sidebar">
+      <div class="nav-section">数据恢复</div>
+      <div class="nav-item on" onclick="setNav(this,'MRT-3000','sw')"><span class="nav-dot" style="background:#1D9E75"></span>MRT-3000<span class="nav-count" id="cnt-sw">0</span></div>
+      <div class="nav-item" onclick="setNav(this,'硬件设备故障','hw')"><span class="nav-dot" style="background:#7F77DD"></span>硬件设备故障<span class="nav-count" id="cnt-hw">0</span></div>
+      <div class="nav-section">Web 服务</div>
+      <div class="nav-item" onclick="setNav(this,'内部管理系统','web-i')"><span class="nav-dot" style="background:#D4537E"></span>内部管理系统<span class="nav-count" id="cnt-web-i">0</span></div>
+      <div class="nav-item" onclick="setNav(this,'客户平台','web-c')"><span class="nav-dot" style="background:#BA7517"></span>客户平台<span class="nav-count" id="cnt-web-c">0</span></div>
+      <div class="nav-section">视图</div>
+      <div class="nav-item" onclick="setNav(this,'全部缺陷','all')"><span class="nav-dot" style="background:#888780"></span>全部缺陷<span class="nav-count" id="cnt-all">0</span></div>
+    </div>
+
+    <!-- Defects content -->
+    <div id="content">
+      <div class="content-head">
+        <span class="content-title" id="view-title">MRT-3000</span>
+        <input class="search" type="text" placeholder="搜索..." oninput="doSearch(this.value)"/>
+        <select class="fsel" onchange="loadDefects()" id="f-sev"><option value="">全部严重度</option><option>严重</option><option>高</option><option>中</option><option>低</option></select>
+        <select class="fsel" onchange="loadDefects()" id="f-st"><option value="">全部状态</option><option value="open">待处理</option><option value="prog">处理中</option><option value="rev">待验证</option><option value="done">已关闭</option></select>
+        <button class="btn" onclick="exportCSV()">导出 CSV</button>
+        <button class="btn btn-p" onclick="openNew()">+ 新建</button>
+      </div>
+      <div class="content-body" id="defects-view">
+        <div class="stats">
+          <div class="stat"><div class="stat-label">总计</div><div class="stat-num" id="s0">0</div></div>
+          <div class="stat"><div class="stat-label">严重/高</div><div class="stat-num" id="s1" style="color:var(--red)">0</div></div>
+          <div class="stat"><div class="stat-label">处理中</div><div class="stat-num" id="s2" style="color:var(--amber)">0</div></div>
+          <div class="stat"><div class="stat-label">已关闭</div><div class="stat-num" id="s3" style="color:var(--green)">0</div></div>
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr id="th-row"></tr></thead><tbody id="tb-body"></tbody></table>
+        </div>
+      </div>
+
+      <!-- Users page -->
+      <div id="users-page">
+        <div style="display:flex;align-items:center;margin-bottom:16px">
+          <h2 style="flex:1;margin:0">成员管理</h2>
+          <button class="btn btn-p" onclick="openNewUser()">+ 新增成员</button>
+        </div>
+        <div class="user-table-wrap">
+          <table>
+            <thead><tr><th>用户名</th><th>显示名称</th><th>角色</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody id="user-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detail panel -->
+    <div id="panel">
+      <div class="panel-head">
+        <span class="panel-id" id="p-id"></span>
+        <button class="btn btn-sm" onclick="closePanel()">关闭</button>
+        <button class="btn btn-sm btn-p" onclick="editCurrent()">编辑</button>
+        <button class="btn btn-sm btn-danger" id="p-del-btn" onclick="deleteCurrent()" style="display:none">删除</button>
+      </div>
+      <div style="font-size:15px;font-weight:500;line-height:1.4" id="p-title"></div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin:10px 0" id="p-badges"></div>
+      <div class="dp-label">负责人</div><div id="p-owner"></div>
+      <div class="dp-label">影响版本</div><div id="p-ver"></div>
+      <div class="dp-label">发现环境</div><div id="p-env"></div>
+      <div class="dp-label">创建人 / 时间</div><div id="p-created"></div>
+      <div class="dp-label">描述 / 重现步骤</div>
+      <div class="dp-desc" id="p-desc"></div>
+      <div id="p-img-wrap" style="display:none;margin-top:12px">
+        <div class="dp-label">截图</div>
+        <div id="p-img-list" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
+      </div>
+      <div id="p-vid-wrap" style="display:none;margin-top:12px">
+        <div class="dp-label">视频录屏</div>
+        <video id="p-vid" controls style="max-width:100%;border-radius:6px;margin-top:4px"></video>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Defect Modal -->
+<div class="modal-bg" id="modal">
+<div class="modal">
+  <h2 id="m-h">新建缺陷</h2>
+  <div class="field"><label>标题</label><input id="m-title" type="text" placeholder="简要描述问题"/></div>
+  <div class="row2">
+    <div class="field"><label>分类</label>
+      <select id="m-cat">
+        <option value="sw">MRT-3000</option>
+        <option value="hw">硬件设备故障</option>
+        <option value="web-i">内部管理系统</option>
+        <option value="web-c">客户平台</option>
+      </select>
+    </div>
+    <div class="field"><label>严重度</label>
+      <select id="m-sev"><option>严重</option><option>高</option><option selected>中</option><option>低</option></select>
+    </div>
+    <div class="field"><label>状态</label>
+      <select id="m-st"><option value="open">待处理</option><option value="prog">处理中</option><option value="rev">待验证</option><option value="done">已关闭</option></select>
+    </div>
+    <div class="field"><label>负责人</label><select id="m-own"></select></div>
+    <div class="field"><label>影响版本</label><input id="m-ver" type="text" placeholder="如 v2.3.1 / 固件1.4"/></div>
+    <div class="field"><label>发现环境</label>
+      <select id="m-env"><option>生产</option><option>测试</option><option>开发</option></select>
+    </div>
+  </div>
+  <div class="field"><label>描述 / 重现步骤</label><textarea id="m-desc" placeholder="重现步骤、期望结果、实际结果、错误日志..."></textarea></div>
+  <div class="field">
+    <label>截图 / 照片 <span id="img-count" style="font-size:11px;color:var(--text3)"></span></label>
+    <div id="img-zone" ondragover="event.preventDefault()" ondrop="handleImgDrop(event)">
+      <input type="file" id="m-img-file" accept="image/*" capture="environment" style="display:none" onchange="handleImgFile(this)" multiple/>
+      <div id="img-placeholder" onclick="document.getElementById('m-img-file').click()">
+        <span style="font-size:22px">📎</span><br/>点击选择 / 拍照 / 粘贴截图 (Ctrl+V)<br/><span style="font-size:11px">支持多张图片</span>
+      </div>
+      <div id="img-preview-list" style="display:none;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px"></div>
+    </div>
+  </div>
+  <div class="field">
+    <label>视频录屏</label>
+    <div id="vid-zone">
+      <input type="file" id="m-vid-file" accept="video/*" capture="environment" style="display:none" onchange="handleVidFile(this)"/>
+      <div id="vid-placeholder" onclick="document.getElementById('m-vid-file').click()">
+        <span style="font-size:22px">🎬</span><br/>点击选择视频 / 录制（支持 mp4、mov 等，最大 200MB）
+      </div>
+      <div id="vid-preview-wrap" style="display:none">
+        <video id="vid-preview" controls style="max-width:100%;max-height:200px;border-radius:6px;display:block;margin:0 auto"></video>
+        <button type="button" class="btn btn-sm btn-danger" style="margin-top:8px" onclick="clearVid()">移除视频</button>
+      </div>
+      <div class="vid-progress" id="vid-progress">
+        <div class="vid-progress-bar" id="vid-progress-bar"></div>
+      </div>
+      <div id="vid-status" style="font-size:11px;color:var(--text2);margin-top:6px;display:none"></div>
+    </div>
+  </div>
+  <div class="mf">
+    <button class="btn" onclick="closeModal()">取消</button>
+    <button class="btn btn-p" onclick="saveDefect()">保存</button>
+  </div>
+</div>
+</div>
+
+<!-- Image Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+  <div class="lightbox-close" onclick="closeLightbox()">&times;</div>
+  <div class="lightbox-nav lightbox-prev" onclick="changeImage(-1);event.stopPropagation()">&#10094;</div>
+  <img class="lightbox-img" id="lightbox-img" src="" onclick="event.stopPropagation()"/>
+  <div class="lightbox-nav lightbox-next" onclick="changeImage(1);event.stopPropagation()">&#10095;</div>
+  <div class="lightbox-counter" id="lightbox-counter"></div>
+</div>
+
+<!-- User Modal -->
+<div class="modal-bg" id="user-modal">
+<div class="modal">
+  <h2 id="um-h">新增成员</h2>
+  <div class="field"><label>用户名（登录用）</label><input id="um-username" type="text" placeholder="如 zhangsan"/></div>
+  <div class="field"><label>显示名称</label><input id="um-display" type="text" placeholder="如 张三"/></div>
+  <div class="row2">
+    <div class="field"><label>角色</label>
+      <select id="um-role">
+        <option value="developer">开发</option>
+        <option value="support">技术支持</option>
+        <option value="admin">管理员</option>
+      </select>
+    </div>
+    <div class="field"><label>密码<span id="um-pass-hint" style="color:var(--text3);font-size:10px"></span></label>
+      <input id="um-pass" type="password" placeholder="设置登录密码"/>
+    </div>
+  </div>
+  <div class="mf">
+    <button class="btn" onclick="closeUserModal()">取消</button>
+    <button class="btn btn-p" onclick="saveUser()">保存</button>
+  </div>
+</div>
+</div>
+
+<script>
+const SEV_CLS = {严重:'b-crit',高:'b-high',中:'b-med',低:'b-low'};
+const ST_CLS  = {open:'b-open',prog:'b-prog',rev:'b-rev',done:'b-done'};
+const ST_LBL  = {open:'待处理',prog:'处理中',rev:'待验证',done:'已关闭'};
+const CAT_CLS = {sw:'b-sw',hw:'b-hw','web-i':'b-web-i','web-c':'b-web-c'};
+const CAT_LBL = {sw:'MRT-3000',hw:'硬件故障','web-i':'内部系统','web-c':'客户平台'};
+
+let currentCat = 'sw', searchQ = '', editingId = null, panelId = null, currentUser = null, editingUserId = null;
+let allDefects = [], allUsers = [];
+
+// --- Auth ---
+async function doLogin() {
+  const u = document.getElementById('l-user').value.trim();
+  const p = document.getElementById('l-pass').value;
+  const res = await fetch('/api/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({username:u,password:p}) });
+  const data = await res.json();
+  if (!res.ok) { document.getElementById('l-err').textContent = data.error; return; }
+  currentUser = data.user;
+  initApp();
+}
+document.getElementById('l-pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+document.getElementById('l-user').addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('l-pass').focus(); });
+
+async function doLogout() {
+  await fetch('/api/auth/logout', { method:'POST' });
+  location.reload();
+}
+
+async function checkSession() {
+  const res = await fetch('/api/auth/me');
+  if (res.ok) { currentUser = await res.json(); initApp(); }
+}
+
+function initApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  const roleLabel = currentUser.role==='admin'?' · 管理员':currentUser.role==='developer'?' · 开发':currentUser.role==='support'?' · 技术支持':'';
+  document.getElementById('nav-user').textContent = currentUser.display_name + roleLabel;
+  if (currentUser.role === 'admin') {
+    document.getElementById('tab-users').style.display = '';
+    document.getElementById('p-del-btn').style.display = '';
+  }
+  loadUsers();
+  loadDefects();
+  loadCounts();
+}
+
+// --- Tab navigation ---
+function showTab(tab, el) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('defects-view').style.display = tab==='defects' ? '' : 'none';
+  document.getElementById('users-page').style.display = tab==='users' ? 'block' : 'none';
+  document.getElementById('sidebar').style.display = tab==='defects' ? '' : 'none';
+  document.getElementById('panel').classList.remove('on');
+  if (tab==='users') { document.getElementById('content').querySelector('.content-head').style.display='none'; loadUsers(); }
+  else { document.getElementById('content').querySelector('.content-head').style.display=''; }
+}
+
+// --- Sidebar nav ---
+function setNav(el, title, cat) {
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('on'));
+  el.classList.add('on');
+  document.getElementById('view-title').textContent = title;
+  currentCat = cat;
+  closePanel();
+  loadDefects();
+}
+
+// --- Defects ---
+async function loadDefects() {
+  const params = new URLSearchParams();
+  if (currentCat !== 'all') params.set('category', currentCat);
+  const sev = document.getElementById('f-sev').value;
+  const st  = document.getElementById('f-st').value;
+  if (sev) params.set('severity', sev);
+  if (st)  params.set('status', st);
+  if (searchQ) params.set('q', searchQ);
+  const res = await fetch('/api/defects?' + params);
+  allDefects = await res.json();
+  renderDefects(allDefects);
+  loadCounts();
+}
+
+async function loadCounts() {
+  const all = await fetch('/api/defects').then(r=>r.json());
+  const cats = ['sw','hw','web-i','web-c'];
+  cats.forEach(c => {
+    const el = document.getElementById('cnt-'+c);
+    if (el) el.textContent = all.filter(x=>x.category===c).length;
+  });
+  document.getElementById('cnt-all').textContent = all.length;
+}
+
+function renderDefects(rows) {
+  document.getElementById('s0').textContent = rows.length;
+  document.getElementById('s1').textContent = rows.filter(x=>x.severity==='严重'||x.severity==='高').length;
+  document.getElementById('s2').textContent = rows.filter(x=>x.status==='prog').length;
+  document.getElementById('s3').textContent = rows.filter(x=>x.status==='done').length;
+
+  const showCat = currentCat === 'all';
+  const cols = showCat ? ['编号','分类','标题','严重度','状态','负责人','日期'] : ['编号','标题','严重度','状态','负责人','版本','日期'];
+  document.getElementById('th-row').innerHTML = cols.map(c=>`<th>${c}</th>`).join('');
+
+  if (!rows.length) {
+    document.getElementById('tb-body').innerHTML = `<tr><td colspan="${cols.length}" class="empty"><div>暂无缺陷记录</div><p>点击右上角「新建」添加</p></td></tr>`;
+    return;
+  }
+
+  document.getElementById('tb-body').innerHTML = rows.map(x => {
+    const catCell = showCat ? `<td><span class="badge ${CAT_CLS[x.category]}">${CAT_LBL[x.category]}</span></td>` : '';
+    const verCell = !showCat ? `<td style="font-family:monospace;font-size:11px;color:var(--text2)">${x.version||'-'}</td>` : '';
+    const date = (x.created_at||'').slice(0,10);
+    return `<tr onclick="openPanel(${x.id})">
+      <td class="td-id">${x.defect_no}</td>
+      ${catCell}
+      <td class="td-title" title="${x.title}">${x.title}</td>
+      <td><span class="badge ${SEV_CLS[x.severity]||''}">${x.severity}</span></td>
+      <td><span class="badge ${ST_CLS[x.status]||''}">${ST_LBL[x.status]||x.status}</span></td>
+      <td><div style="display:flex;align-items:center;gap:5px"><span class="av">${(x.owner||'?')[0]}</span>${x.owner||'未分配'}</div></td>
+      ${verCell}
+      <td style="color:var(--text2);font-size:11px">${date}</td>
+    </tr>`;
+  }).join('');
+}
+
+function doSearch(q) { searchQ = q; loadDefects(); }
+
+function openPanel(id) {
+  panelId = id;
+  const x = allDefects.find(d=>d.id===id);
+  if (!x) return;
+  document.getElementById('p-id').textContent = x.defect_no;
+  document.getElementById('p-title').textContent = x.title;
+  document.getElementById('p-owner').textContent = x.owner || '未分配';
+  document.getElementById('p-ver').textContent = x.version || '-';
+  document.getElementById('p-env').textContent = x.env || '-';
+  document.getElementById('p-created').textContent = `${x.created_by||''} / ${(x.created_at||'').slice(0,16)}`;
+  document.getElementById('p-desc').textContent = x.description || '（无描述）';
+  
+  // 显示图片（支持多张）
+  const pImgWrap = document.getElementById('p-img-wrap');
+  let images = [];
+  if (x.images) {
+    try { images = JSON.parse(x.images); } catch(e) {}
+  } else if (x.image) {
+    images = [x.image];
+  }
+  if (images.length > 0) {
+    document.getElementById('p-img-list').innerHTML = images.map((url, idx) => `
+      <div class="img-preview-item" style="width:70px;height:70px;cursor:pointer" onclick="openPanelLightbox(${panelId}, ${idx})">
+        <img src="${url}" style="pointer-events:none"/>
+      </div>
+    `).join('');
+    pImgWrap.style.display = '';
+  } else {
+    pImgWrap.style.display = 'none';
+  }
+  const pVidWrap = document.getElementById('p-vid-wrap');
+  if (x.video_url) {
+    document.getElementById('p-vid').src = x.video_url;
+    pVidWrap.style.display = '';
+  } else {
+    pVidWrap.style.display = 'none';
+  }
+  document.getElementById('p-badges').innerHTML =
+    `<span class="badge ${CAT_CLS[x.category]}">${CAT_LBL[x.category]}</span> `+
+    `<span class="badge ${SEV_CLS[x.severity]}">${x.severity}</span> `+
+    `<span class="badge ${ST_CLS[x.status]}">${ST_LBL[x.status]}</span> `+
+    `<span class="badge b-member">${x.env}</span>`;
+  document.getElementById('panel').classList.add('on');
+}
+
+// 从详情面板打开图片放大
+function openPanelLightbox(defectId, imgIdx) {
+  const x = allDefects.find(d => d.id === defectId);
+  if (!x) return;
+  let images = [];
+  if (x.images) {
+    try { images = JSON.parse(x.images); } catch(e) {}
+  } else if (x.image) {
+    images = [x.image];
+  }
+  if (images.length === 0) return;
+  lightboxImages = images;
+  lightboxIndex = Math.min(imgIdx, images.length - 1);
+  updateLightbox();
+  document.getElementById('lightbox').classList.add('on');
+}
+
+function closePanel() { document.getElementById('panel').classList.remove('on'); panelId=null; }
+function editCurrent() { if(panelId) openEdit(panelId); }
+
+async function deleteCurrent() {
+  if (!panelId || !confirm('确定删除这条缺陷记录？')) return;
+  await fetch('/api/defects/'+panelId, { method:'DELETE' });
+  closePanel();
+  loadDefects();
+}
+
+function openNew() {
+  editingId = null;
+  document.getElementById('m-h').textContent = '新建缺陷';
+  document.getElementById('m-title').value = '';
+  document.getElementById('m-cat').value = currentCat==='all'?'sw':currentCat;
+  document.getElementById('m-sev').value = '中';
+  document.getElementById('m-st').value = 'open';
+  document.getElementById('m-own').value = allUsers[0]?.display_name || '';
+  document.getElementById('m-ver').value = '';
+  document.getElementById('m-env').value = '生产';
+  document.getElementById('m-desc').value = '';
+  clearAllImages();
+  clearVid();
+  document.getElementById('modal').classList.add('on');
+}
+
+function openEdit(id) {
+  editingId = id;
+  const x = allDefects.find(d=>d.id===id);
+  if (!x) return;
+  document.getElementById('m-h').textContent = '编辑缺陷';
+  document.getElementById('m-title').value = x.title;
+  document.getElementById('m-cat').value = x.category;
+  document.getElementById('m-sev').value = x.severity;
+  document.getElementById('m-st').value = x.status;
+  document.getElementById('m-own').value = x.owner;
+  document.getElementById('m-ver').value = x.version||'';
+  document.getElementById('m-env').value = x.env||'生产';
+  document.getElementById('m-desc').value = x.description||'';
+  
+  // 加载图片（支持多张）
+  clearAllImages();
+  let images = [];
+  if (x.images) {
+    try { images = JSON.parse(x.images); } catch(e) {}
+  } else if (x.image) {
+    images = [x.image];
+  }
+  if (images.length > 0) {
+    currentImages = images.map(url => ({ url, status: 'done' }));
+    updateImgZone();
+  }
+  
+  if (x.video_url) {
+    currentVideoUrl = x.video_url;
+    document.getElementById('vid-preview').src = x.video_url;
+    document.getElementById('vid-placeholder').style.display = 'none';
+    document.getElementById('vid-preview-wrap').style.display = '';
+  } else {
+    clearVid();
+  }
+  document.getElementById('modal').classList.add('on');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('on'); }
+
+// --- Image upload (multi) ---
+let currentImages = []; // { url, status, file }  status: 'uploading'|'done'|'error'
+let lightboxImages = [];
+let lightboxIndex = 0;
+
+function updateImgZone() {
+  const list = document.getElementById('img-preview-list');
+  const placeholder = document.getElementById('img-placeholder');
+  const count = document.getElementById('img-count');
+  
+  if (currentImages.length === 0) {
+    list.style.display = 'none';
+    placeholder.style.display = '';
+    if (count) count.textContent = '';
+    return;
+  }
+  
+  list.style.display = 'flex';
+  placeholder.style.display = 'none';
+  if (count) count.textContent = `(${currentImages.length}张)`;
+  
+  list.innerHTML = currentImages.map((img, idx) => `
+    <div class="img-preview-item">
+      <img src="${img.url}" onclick="openLightbox(${idx})" title="点击查看大图"/>
+      <button type="button" class="img-remove" onclick="removeImage(${idx})" title="删除">×</button>
+      ${img.status === 'uploading' ? '<div class="img-status">上传中...</div>' : ''}
+      ${img.status === 'error' ? '<div class="img-status" style="background:var(--red)">失败</div>' : ''}
+    </div>
+  `).join('');
+}
+
+function removeImage(idx) {
+  currentImages.splice(idx, 1);
+  updateImgZone();
+}
+
+function clearAllImages() {
+  currentImages = [];
+  document.getElementById('m-img-file').value = '';
+  updateImgZone();
+}
+
+async function uploadImage(file) {
+  const formData = new FormData();
+  formData.append('image', file);
+  const res = await fetch('/api/upload/image', { method: 'POST', body: formData });
+  if (!res.ok) throw new Error('上传失败');
+  const data = await res.json();
+  return data.url;
+}
+
+async function handleImgFile(input) {
+  const files = Array.from(input.files);
+  if (!files.length) return;
+  
+  for (const file of files) {
+    if (!file.type.startsWith('image/')) continue;
+    
+    const localUrl = URL.createObjectURL(file);
+    const imgObj = { url: localUrl, status: 'uploading', file };
+    currentImages.push(imgObj);
+    updateImgZone();
+    
+    try {
+      const serverUrl = await uploadImage(file);
+      imgObj.url = serverUrl;
+      imgObj.status = 'done';
+    } catch (err) {
+      imgObj.status = 'error';
+      console.error('图片上传失败:', err);
+    }
+    updateImgZone();
+  }
+  
+  // 清空 input 以便可以重复选择相同文件
+  input.value = '';
+}
+
+async function handleImgDrop(e) {
+  e.preventDefault();
+  const files = Array.from(e.dataTransfer.files);
+  if (!files.length) return;
+  
+  const dt = new DataTransfer();
+  files.forEach(f => { if (f.type.startsWith('image/')) dt.items.add(f); });
+  document.getElementById('m-img-file').files = dt.files;
+  await handleImgFile(document.getElementById('m-img-file'));
+}
+
+// --- Lightbox ---
+function openLightbox(idx) {
+  lightboxImages = currentImages.filter(i => i.status === 'done').map(i => i.url);
+  if (lightboxImages.length === 0) return;
+  lightboxIndex = Math.min(idx, lightboxImages.length - 1);
+  updateLightbox();
+  document.getElementById('lightbox').classList.add('on');
+}
+
+function updateLightbox() {
+  document.getElementById('lightbox-img').src = lightboxImages[lightboxIndex];
+  document.getElementById('lightbox-counter').textContent = `${lightboxIndex + 1} / ${lightboxImages.length}`;
+}
+
+function changeImage(dir) {
+  lightboxIndex += dir;
+  if (lightboxIndex < 0) lightboxIndex = lightboxImages.length - 1;
+  if (lightboxIndex >= lightboxImages.length) lightboxIndex = 0;
+  updateLightbox();
+}
+
+function closeLightbox(e) {
+  if (e && e.target !== e.currentTarget) return;
+  document.getElementById('lightbox').classList.remove('on');
+}
+
+// 键盘导航
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('lightbox').classList.contains('on')) return;
+  if (e.key === 'Escape') closeLightbox();
+  if (e.key === 'ArrowLeft') changeImage(-1);
+  if (e.key === 'ArrowRight') changeImage(1);
+});
+// --- Video upload ---
+let currentVideoUrl = null;
+function handleVidFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const localUrl = URL.createObjectURL(file);
+  document.getElementById('vid-preview').src = localUrl;
+  document.getElementById('vid-placeholder').style.display = 'none';
+  document.getElementById('vid-preview-wrap').style.display = '';
+  // 上传到服务器
+  const progress = document.getElementById('vid-progress');
+  const bar = document.getElementById('vid-progress-bar');
+  const status = document.getElementById('vid-status');
+  progress.style.display = '';
+  status.style.display = '';
+  status.textContent = '上传中...';
+  bar.style.width = '0%';
+  const formData = new FormData();
+  formData.append('video', file);
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/upload/video');
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) {
+      const pct = Math.round(e.loaded / e.total * 100);
+      bar.style.width = pct + '%';
+      status.textContent = `上传中 ${pct}%`;
+    }
+  };
+  xhr.onload = () => {
+    const data = JSON.parse(xhr.responseText);
+    if (xhr.status === 200) {
+      currentVideoUrl = data.url;
+      status.textContent = '✅ 上传完成';
+      bar.style.width = '100%';
+    } else {
+      status.textContent = '❌ 上传失败：' + (data.error || '未知错误');
+      clearVid();
+    }
+  };
+  xhr.onerror = () => { status.textContent = '❌ 网络错误'; };
+  xhr.send(formData);
+}
+function clearVid() {
+  currentVideoUrl = null;
+  document.getElementById('m-vid-file').value = '';
+  document.getElementById('vid-preview').src = '';
+  document.getElementById('vid-placeholder').style.display = '';
+  document.getElementById('vid-preview-wrap').style.display = 'none';
+  document.getElementById('vid-progress').style.display = 'none';
+  document.getElementById('vid-progress-bar').style.width = '0%';
+  document.getElementById('vid-status').style.display = 'none';
+}
+
+// 粘贴截图（支持多张）
+document.addEventListener('paste', async e => {
+  if (!document.getElementById('modal').classList.contains('on')) return;
+  const imageItems = [...e.clipboardData.items].filter(i => i.type.startsWith('image/'));
+  if (!imageItems.length) return;
+  
+  const dt = new DataTransfer();
+  let idx = 0;
+  for (const item of imageItems) {
+    const file = item.getAsFile();
+    if (!file) continue;
+    const pasteFile = new File([file], `paste_${Date.now()}_${idx++}.png`, { type: 'image/png' });
+    dt.items.add(pasteFile);
+  }
+  document.getElementById('m-img-file').files = dt.files;
+  await handleImgFile(document.getElementById('m-img-file'));
+});
+
+async function saveDefect() {
+  // 检查是否有正在上传的图片
+  const uploadingCount = currentImages.filter(i => i.status === 'uploading').length;
+  if (uploadingCount > 0) {
+    return alert(`还有 ${uploadingCount} 张图片正在上传，请稍后再保存`);
+  }
+  
+  const doneImages = currentImages.filter(i => i.status === 'done').map(i => i.url);
+  
+  const body = {
+    title: document.getElementById('m-title').value.trim(),
+    category: document.getElementById('m-cat').value,
+    severity: document.getElementById('m-sev').value,
+    status: document.getElementById('m-st').value,
+    owner: document.getElementById('m-own').value,
+    version: document.getElementById('m-ver').value,
+    env: document.getElementById('m-env').value,
+    description: document.getElementById('m-desc').value,
+    images: doneImages.length > 0 ? doneImages : null,
+    image: doneImages.length > 0 ? doneImages[0] : null, // 兼容旧字段
+    video_url: currentVideoUrl || null,
+  };
+  if (!body.title) return alert('标题不能为空');
+  const url = editingId ? '/api/defects/'+editingId : '/api/defects';
+  const method = editingId ? 'PUT' : 'POST';
+  const res = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  if (!res.ok) { const d=await res.json(); alert(d.error); return; }
+  closeModal();
+  await loadDefects();
+  if (editingId && panelId===editingId) openPanel(editingId);
+}
+
+function exportCSV() {
+  window.location.href = '/api/defects/export/csv';
+}
+
+// --- Users ---
+async function loadUsers() {
+  const res = await fetch('/api/users');
+  allUsers = await res.json();
+  renderUsers();
+  populateOwnerSelect();
+}
+
+function populateOwnerSelect() {
+  const sel = document.getElementById('m-own');
+  sel.innerHTML = allUsers.map(u=>`<option value="${u.display_name}">${u.display_name}</option>`).join('');
+}
+
+function renderUsers() {
+  const tbody = document.getElementById('user-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = allUsers.map(u => `<tr>
+    <td style="font-family:monospace;font-size:12px">${u.username}</td>
+    <td>${u.display_name}</td>
+    <td><span class="badge ${u.role==='admin'?'b-admin':u.role==='developer'?'b-developer':'b-support'}">${u.role==='admin'?'管理员':u.role==='developer'?'开发':'技术支持'}</span></td>
+    <td style="color:var(--text2);font-size:11px">${(u.created_at||'').slice(0,10)}</td>
+    <td>${currentUser.role==='admin' ? `<button class="btn btn-sm" onclick="openEditUser(${u.id})">编辑</button>
+      ${u.id!==currentUser.id?`<button class="btn btn-sm btn-danger" style="margin-left:4px" onclick="deleteUser(${u.id})">删除</button>`:''}` : ''}</td>
+  </tr>`).join('');
+}
+
+function openNewUser() {
+  editingUserId = null;
+  document.getElementById('um-h').textContent = '新增成员';
+  document.getElementById('um-username').value = '';
+  document.getElementById('um-username').disabled = false;
+  document.getElementById('um-display').value = '';
+  document.getElementById('um-role').value = 'developer';
+  document.getElementById('um-pass').value = '';
+  document.getElementById('um-pass-hint').textContent = '';
+  document.getElementById('user-modal').classList.add('on');
+}
+
+function openEditUser(id) {
+  editingUserId = id;
+  const u = allUsers.find(x=>x.id===id);
+  if (!u) return;
+  document.getElementById('um-h').textContent = '编辑成员';
+  document.getElementById('um-username').value = u.username;
+  document.getElementById('um-username').disabled = true;
+  document.getElementById('um-display').value = u.display_name;
+  document.getElementById('um-role').value = u.role;
+  document.getElementById('um-pass').value = '';
+  document.getElementById('um-pass-hint').textContent = '（留空不修改）';
+  document.getElementById('user-modal').classList.add('on');
+}
+
+function closeUserModal() { document.getElementById('user-modal').classList.remove('on'); }
+
+async function saveUser() {
+  const body = {
+    username: document.getElementById('um-username').value.trim(),
+    display_name: document.getElementById('um-display').value.trim(),
+    role: document.getElementById('um-role').value,
+    password: document.getElementById('um-pass').value,
+  };
+  if (!editingUserId && (!body.username || !body.password)) return alert('用户名和密码必填');
+  if (!body.display_name) return alert('显示名称必填');
+  const url = editingUserId ? '/api/users/'+editingUserId : '/api/users';
+  const method = editingUserId ? 'PUT' : 'POST';
+  const res = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  if (!res.ok) { const d=await res.json(); alert(d.error); return; }
+  closeUserModal();
+  loadUsers();
+}
+
+async function deleteUser(id) {
+  if (!confirm('确定删除该成员？')) return;
+  const res = await fetch('/api/users/'+id, { method:'DELETE' });
+  if (!res.ok) { const d=await res.json(); alert(d.error); return; }
+  loadUsers();
+}
+
+// Init
+checkSession();
+</script>
+</body>
+</html>
