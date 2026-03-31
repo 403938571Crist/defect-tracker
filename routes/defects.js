@@ -1,11 +1,47 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const feishu = require('../feishu');
 
 function requireLogin(req, res, next) {
   if (!req.session.user) return res.status(401).json({ error: '请先登录' });
   next();
 }
+
+// 飞书配置（仅管理员）
+router.get('/config/feishu', requireLogin, (req, res) => {
+  if (req.session.user.role !== 'admin') {
+    return res.status(403).json({ error: '需要管理员权限' });
+  }
+  res.json({ webhookUrl: feishu.getWebhookUrl() });
+});
+
+router.post('/config/feishu', requireLogin, (req, res) => {
+  if (req.session.user.role !== 'admin') {
+    return res.status(403).json({ error: '需要管理员权限' });
+  }
+  const { webhookUrl } = req.body;
+  feishu.setWebhookUrl(webhookUrl);
+  res.json({ ok: true });
+});
+
+// 测试飞书通知（仅管理员）
+router.post('/config/feishu/test', requireLogin, async (req, res) => {
+  if (req.session.user.role !== 'admin') {
+    return res.status(403).json({ error: '需要管理员权限' });
+  }
+  const result = await feishu.sendFeishuMessage({
+    msg_type: 'text',
+    content: {
+      text: `🧪 飞书通知测试\n\n这是一条测试消息\n发送时间: ${new Date().toLocaleString('zh-CN')}\n\n如果收到此消息，说明飞书配置正确！`
+    }
+  });
+  if (result.success) {
+    res.json({ ok: true, message: '测试消息已发送' });
+  } else {
+    res.status(500).json({ error: result.error || '发送失败' });
+  }
+});
 
 function nextDefectNo() {
   const row = db.prepare("SELECT defect_no FROM defects ORDER BY id DESC LIMIT 1").get();
@@ -27,7 +63,7 @@ router.get('/', requireLogin, (req, res) => {
 });
 
 // 新建缺陷
-router.post('/', requireLogin, (req, res) => {
+router.post('/', requireLogin, async (req, res) => {
   const { title, category, severity, status, owner, version, env, description, image, images, video_url } = req.body;
   if (!title || !category) return res.status(400).json({ error: '标题和分类必填' });
   const no = nextDefectNo();
@@ -38,13 +74,29 @@ router.post('/', requireLogin, (req, res) => {
   } else if (image) {
     imagesJson = JSON.stringify([image]);
   }
+  const created_by = req.session.user.display_name;
   const result = db.prepare(`INSERT INTO defects (defect_no,title,category,severity,status,owner,version,env,description,created_by,image,images,video_url)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(no, title, category, severity||'中', status||'open', owner||'', version||'', env||'生产', description||'', req.session.user.display_name, image||null, imagesJson, video_url||null);
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(no, title, category, severity||'中', status||'open', owner||'', version||'', env||'生产', description||'', created_by, image||null, imagesJson, video_url||null);
+  
+  // 发送飞书通知
+  const newDefect = {
+    defect_no: no,
+    title,
+    category,
+    severity: severity || '中',
+    status: status || 'open',
+    owner: owner || '',
+    description: description || '',
+    created_by,
+    images: imagesJson
+  };
+  await feishu.notifyNewDefect(newDefect);
+  
   res.json({ ok: true, id: result.lastInsertRowid, defect_no: no });
 });
 
 // 更新缺陷
-router.put('/:id', requireLogin, (req, res) => {
+router.put('/:id', requireLogin, async (req, res) => {
   const { title, category, severity, status, owner, version, env, description, image, images, video_url } = req.body;
   const user = req.session.user;
   
@@ -92,6 +144,16 @@ router.put('/:id', requireLogin, (req, res) => {
   
   db.prepare(`UPDATE defects SET title=?,category=?,severity=?,status=?,owner=?,version=?,env=?,description=?,image=?,images=?,video_url=?,updated_at=datetime('now','localtime') WHERE id=?`)
     .run(finalTitle, finalCategory, finalSeverity, finalStatus, finalOwner, finalVersion, finalEnv, finalDescription, finalImage||null, imagesJson, finalVideoUrl||null, req.params.id);
+  
+  // 发送飞书通知（状态变更或负责人变更）
+  if (existing.status !== finalStatus) {
+    await feishu.notifyStatusChange(existing, existing.status, finalStatus);
+  }
+  if (existing.owner !== finalOwner) {
+    const updatedDefect = { ...existing, owner: finalOwner };
+    await feishu.notifyAssigned(updatedDefect, existing.owner);
+  }
+  
   res.json({ ok: true });
 });
 
